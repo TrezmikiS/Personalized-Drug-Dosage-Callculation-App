@@ -67,7 +67,7 @@ if errorlevel 1 (
         call npm install
         popd
     )
-    echo [2/3] Frontend (React + Vite) sunucusu başlatılıyor (Port 5173)...
+    echo [2/3] Frontend - React + Vite sunucusu başlatılıyor - Port 5173...
     start "Pharmacy Frontend (React)" cmd /k "cd /d "%~dp0frontend" && npm run dev"
 )
 
