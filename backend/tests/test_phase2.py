@@ -1,8 +1,8 @@
 """Unit and Integration Tests for Phase 2:
 - Cockcroft-Gault, Devine IBW, ABW formulas
-- Narrow Therapeutic Index (NTI) drug dosage adjustments
+- Narrow Therapeutic Index (NTI) drug dosage adjustments (including Gentamicin)
 - Pydantic schema physiological input validation
-- 16 Clinical Virtual Patient Scenarios (Sanal Hasta Veri Seti)
+- 19 Clinical Virtual Patient Scenarios (Sanal Hasta Veri Seti)
 - End-to-end API endpoints (/api/calculate, /api/calculate/logs, /api/drugs)
 """
 
@@ -16,7 +16,7 @@ from pydantic import ValidationError
 from backend.app.database import Base, get_db
 from backend.app.models.drug import Drug
 from backend.app.models.calculation_log import CalculationLog
-from backend.app.main import app
+from backend.app.main import app, DEFAULT_DRUGS
 from backend.app.algorithms.renal import (
     calculate_ibw,
     calculate_abw,
@@ -50,35 +50,7 @@ def setup_database():
     Base.metadata.create_all(bind=engine)
     db = TestingSessionLocal()
     # Seed standard drugs for calculation tests
-    db.add_all([
-        Drug(
-            id=1,
-            name="Vankomisin",
-            active_ingredient="Vancomycin Hydrochloride",
-            standard_dose_mg=1000.0,
-            therapeutic_range_min=10.0,
-            therapeutic_range_max=20.0,
-            renal_clearance_flag=True,
-        ),
-        Drug(
-            id=2,
-            name="Digoksin",
-            active_ingredient="Digoxin",
-            standard_dose_mg=0.25,
-            therapeutic_range_min=0.8,
-            therapeutic_range_max=2.0,
-            renal_clearance_flag=True,
-        ),
-        Drug(
-            id=3,
-            name="Lityum",
-            active_ingredient="Lithium Carbonate",
-            standard_dose_mg=300.0,
-            therapeutic_range_min=0.6,
-            therapeutic_range_max=1.2,
-            renal_clearance_flag=True,
-        ),
-    ])
+    db.add_all([Drug(id=idx, **spec) for idx, spec in enumerate(DEFAULT_DRUGS, start=1)])
     db.commit()
     db.close()
     yield
@@ -132,7 +104,7 @@ def test_cockcroft_gault_female_factor():
     res_male = calculate_cockcroft_gault(age=60, actual_weight_kg=72.0, serum_creatinine=1.0, gender="male")
     # Female calculation with exact same parameters
     res_female = calculate_cockcroft_gault(age=60, actual_weight_kg=72.0, serum_creatinine=1.0, gender="female")
-    
+
     # CrCl male = (80 * 72) / (72 * 1) = 80.0 mL/min
     assert res_male["calculated_crcl"] == 80.0
     # CrCl female = 80.0 * 0.85 = 68.0 mL/min
@@ -214,6 +186,35 @@ def test_dosage_lithium_tiers():
     assert res_crit.calculated_dose_mg == 0.0
 
 
+def test_dosage_gentamicin_tiers():
+    # CrCl >= 50: Normal (80 mg q8h)
+    res_norm = adjust_dosage("Gentamisin", standard_dose_mg=80.0, crcl=70.0, weight_kg=75.0)
+    assert res_norm.warning_level == "NORMAL"
+    assert res_norm.calculated_dose_mg == 80.0
+    assert res_norm.dosing_interval_hours == 8
+    assert not res_norm.warning_flag
+
+    # 30 <= CrCl < 50: Interval extended to 12h
+    res_mod1 = adjust_dosage("Gentamicin Sulfate", standard_dose_mg=80.0, crcl=40.0, weight_kg=75.0)
+    assert res_mod1.warning_level == "WARNING"
+    assert res_mod1.calculated_dose_mg == 80.0
+    assert res_mod1.dosing_interval_hours == 12
+    assert res_mod1.warning_flag
+
+    # 10 <= CrCl < 30: 50% dose reduction (40 mg q24h)
+    res_mod2 = adjust_dosage("Gentamicin", standard_dose_mg=80.0, crcl=20.0, weight_kg=75.0)
+    assert res_mod2.warning_level == "WARNING"
+    assert res_mod2.calculated_dose_mg == 40.0
+    assert res_mod2.dosing_interval_hours == 24
+    assert res_mod2.warning_flag
+
+    # CrCl < 10: Critical Hold
+    res_crit = adjust_dosage("Gentamisin", standard_dose_mg=80.0, crcl=8.0, weight_kg=75.0)
+    assert res_crit.warning_level == "CRITICAL"
+    assert res_crit.calculated_dose_mg == 0.0
+    assert res_crit.warning_flag
+
+
 # ==========================================
 # 3. PYDANTIC SCHEMA VALIDATION TESTS
 # ==========================================
@@ -265,7 +266,7 @@ def test_pydantic_gender_normalization():
 
 
 # ==========================================
-# 4. 16 VIRTUAL PATIENT SCENARIOS (SANAL HASTA SETİ)
+# 4. 19 VIRTUAL PATIENT SCENARIOS (SANAL HASTA SETİ)
 # ==========================================
 
 @pytest.mark.parametrize("scenario_id,age,weight,height,gender,scr,drug_id,expected_tier", [
@@ -285,6 +286,9 @@ def test_pydantic_gender_normalization():
     (14, 40, 75.0, 175.0, "male", 1.4, 1, "NORMAL"),     # Normal erkek hasta (CrCl ~74 mL/min, Yeşil rozet)
     (15, 75, 70.0, 170.0, "male", 7.5, 2, "CRITICAL"),   # Son dönem yaşlı erkek (CrCl = 8.42 mL/min < 10, Kırmızı alarm)
     (16, 50, 140.0, 185.0, "male", 3.0, 1, "WARNING"),   # Ağır obez ileri yetmezlik (CrCl ~44 mL/min)
+    (17, 35, 78.0, 178.0, "male", 1.0, 4, "NORMAL"),     # Genç erkek - Gentamisin normal (CrCl ~114 mL/min)
+    (18, 70, 68.0, 170.0, "male", 2.4, 4, "WARNING"),    # Yaşlı erkek - Gentamisin orta-ileri yetmezlik (CrCl ~27.5 mL/min)
+    (19, 76, 62.0, 162.0, "female", 6.5, 4, "CRITICAL"), # Yaşlı kadın - Gentamisin kritik alarm (CrCl ~7.2 mL/min)
 ])
 def test_virtual_patient_dataset(scenario_id, age, weight, height, gender, scr, drug_id, expected_tier):
     client = TestClient(app)
@@ -302,6 +306,7 @@ def test_virtual_patient_dataset(scenario_id, age, weight, height, gender, scr, 
     assert data["warning_level"] == expected_tier, f"Mismatch in scenario {scenario_id}: got {data['warning_level']} expected {expected_tier}"
     assert data["calculated_crcl"] > 0
     assert data["log_id"] is not None
+    assert data["renal_category"] is not None
 
 
 # ==========================================
@@ -340,11 +345,12 @@ def test_api_drugs_endpoints():
     res = client.get("/api/drugs")
     assert res.status_code == 200
     drugs = res.json()
-    assert len(drugs) == 3
+    assert len(drugs) == 4
     names = [d["name"] for d in drugs]
     assert "Vankomisin" in names
     assert "Digoksin" in names
     assert "Lityum" in names
+    assert "Gentamisin" in names
 
     # Get single drug
     single_res = client.get(f"/api/drugs/{drugs[0]['id']}")

@@ -20,6 +20,15 @@ from backend.app.algorithms.dosage import adjust_dosage
 router = APIRouter(prefix="/api/calculate", tags=["Calculations"])
 
 
+def _get_renal_category(crcl: float) -> str:
+    """Returns a concise clinical renal function category label for display."""
+    if crcl >= 50.0:
+        return "Normal / Hafif Kısıtlı (CrCl >= 50 mL/min)"
+    if crcl >= 10.0:
+        return "Orta-İleri Böbrek Yetmezliği (CrCl 10–49 mL/min)"
+    return "Son Dönem Böbrek Yetmezliği (CrCl < 10 mL/min)"
+
+
 @router.post("", response_model=CalculationResponse, status_code=status.HTTP_201_CREATED)
 def perform_dosage_calculation(
     payload: CalculationRequest,
@@ -87,6 +96,7 @@ def perform_dosage_calculation(
         patient_weight_kg=payload.patient_weight_kg,
         patient_height_cm=payload.patient_height_cm,
         calculated_crcl=renal_res["calculated_crcl"],
+        renal_category=_get_renal_category(renal_res["calculated_crcl"]),
         ibw=renal_res["ibw"],
         weight_used_kg=renal_res["weight_used_kg"],
         weight_type_used=renal_res["weight_type_used"],

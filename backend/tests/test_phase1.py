@@ -56,12 +56,57 @@ def test_seed_drugs_endpoint():
     client = TestClient(app)
     response = client.post("/api/seed-drugs")
     assert response.status_code == 201
-    assert response.json()["count"] == 3
+    assert response.json()["count"] == 4
+
+    # Verify Gentamicin is included in seeded drugs
+    drugs_response = client.get("/api/drugs")
+    assert drugs_response.status_code == 200
+    names = [d["name"] for d in drugs_response.json()]
+    assert "Gentamisin" in names
 
     # Seed again should not duplicate
     response_again = client.post("/api/seed-drugs")
     assert response_again.status_code == 201
     assert "already contains" in response_again.json()["message"]
+    assert response_again.json()["count"] == 4
+
+
+def test_seed_adds_missing_gentamicin_to_existing_db():
+    db = TestingSessionLocal()
+    db.add_all([
+        Drug(
+            name="Vankomisin",
+            active_ingredient="Vancomycin Hydrochloride",
+            standard_dose_mg=1000.0,
+            therapeutic_range_min=10.0,
+            therapeutic_range_max=20.0,
+            renal_clearance_flag=True,
+        ),
+        Drug(
+            name="Digoksin",
+            active_ingredient="Digoxin",
+            standard_dose_mg=0.25,
+            therapeutic_range_min=0.8,
+            therapeutic_range_max=2.0,
+            renal_clearance_flag=True,
+        ),
+        Drug(
+            name="Lityum",
+            active_ingredient="Lithium Carbonate",
+            standard_dose_mg=300.0,
+            therapeutic_range_min=0.6,
+            therapeutic_range_max=1.2,
+            renal_clearance_flag=True,
+        ),
+    ])
+    db.commit()
+    db.close()
+
+    client = TestClient(app)
+    res = client.post("/api/seed-drugs")
+    assert res.status_code == 201
+    assert res.json()["added"] == 1
+    assert res.json()["count"] == 4
 
 
 def test_drug_and_calculation_log_orm():

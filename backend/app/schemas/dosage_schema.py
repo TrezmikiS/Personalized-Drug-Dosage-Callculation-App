@@ -84,6 +84,7 @@ class CalculationResponse(BaseModel):
     patient_weight_kg: float
     patient_height_cm: Optional[float]
     calculated_crcl: float
+    renal_category: Optional[str] = None
     ibw: Optional[float]
     weight_used_kg: float
     weight_type_used: str

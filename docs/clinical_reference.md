@@ -37,6 +37,7 @@ $$ABW = IBW + 0.4 \times (TBW - IBW)$$
 | **Vankomisin** | Vancomycin HCl | $1000\text{ mg}$ ($15-20\text{ mg/kg}$) | $10.0 - 20.0\text{ mg/L}$ (Vadi) | $\%80-90$ renal | $< 50\text{ mL/min}$ |
 | **Digoksin** | Digoxin | $0.25\text{ mg/gün}$ | $0.8 - 2.0\text{ ng/mL}$ | $\%70-80$ renal | $< 50\text{ mL/min}$ |
 | **Lityum** | Lithium Carbonate | $300\text{ mg}$ | $0.6 - 1.2\text{ mEq/L}$ | $\%95$ renal | $< 50\text{ mL/min}$ |
+| **Gentamisin** | Gentamicin Sulfate | $80\text{ mg}$ (8 saatte bir) | $5.0 - 10.0\text{ mg/L}$ (Tepe; Vadi $< 1-2$) | $\%90-100$ renal | $< 50\text{ mL/min}$ |
 
 ---
 

@@ -4,6 +4,7 @@ Implements clinical dosing guidelines according to renal clearance thresholds (C
 - Vancomycin (Vankomisin)
 - Digoxin (Digoksin)
 - Lithium (Lityum)
+- Gentamicin (Gentamisin)
 - Generic NTI fallback
 """
 
@@ -29,7 +30,7 @@ def adjust_dosage(
     """Calculates adjusted dose, dosing interval, and clinical warning flags.
 
     Args:
-        drug_name: Name of the drug (e.g. 'Vankomisin', 'Digoksin', 'Lityum').
+        drug_name: Name of the drug (e.g. 'Vankomisin', 'Digoksin', 'Lityum', 'Gentamisin').
         standard_dose_mg: Standard baseline dose from DB in milligrams.
         crcl: Calculated Creatinine Clearance in mL/min.
         weight_kg: Patient weight used for calculation.
@@ -135,7 +136,44 @@ def adjust_dosage(
                 warning_message="Kritik Alarm: Son dönem böbrek yetmezliğinde Lityum KONTRENDİKEDİR! Şiddetli nörotoksisite ve kalıcı hasar riski nedeniyle tedavi durdurulmalı ve alternatif psikotrop ajanlar düşünülmelidir."
             )
 
-    # 4. GENERIC / FALLBACK FOR OTHER NTI DRUGS
+    # 4. GENTAMICIN (Gentamisin)
+    elif "gentamisin" in drug_lower or "gentamicin" in drug_lower:
+        # Standard traditional adult maintenance: 80 mg every 8 hours
+        if crcl >= 50.0:
+            return DosageAdjustmentResult(
+                calculated_dose_mg=standard_dose_mg,
+                dosing_interval_hours=8,
+                warning_level="NORMAL",
+                warning_flag=False,
+                warning_message="Böbrek fonksiyonu yeterli (CrCl >= 50 mL/min). Standart doz (8 saatte bir 80 mg) uygundur; tedavi süresince serum tepe/vadi düzeyi (TDM) izlenmelidir."
+            )
+        elif 30.0 <= crcl < 50.0:
+            return DosageAdjustmentResult(
+                calculated_dose_mg=standard_dose_mg,
+                dosing_interval_hours=12,
+                warning_level="WARNING",
+                warning_flag=True,
+                warning_message="Hafif-orta derece böbrek yetmezliği (CrCl 30-49 mL/min). Gentamisin birikimine bağlı nefrotoksisite ve ototoksisite riskini azaltmak için doz aralığı 12 saate uzatılmıştır. Serum vadi düzeyi (< 1-2 mg/L) izlenmelidir."
+            )
+        elif 10.0 <= crcl < 30.0:
+            reduced_dose = round(standard_dose_mg * 0.5, 2)
+            return DosageAdjustmentResult(
+                calculated_dose_mg=reduced_dose,
+                dosing_interval_hours=24,
+                warning_level="WARNING",
+                warning_flag=True,
+                warning_message="Orta-ileri derece böbrek yetmezliği (CrCl 10-29 mL/min). Doz %50 azaltılarak 24 saatte bir 40 mg olarak ayarlandı. Zorunlu serum ilaç düzeyi (TDM) ve böbrek fonksiyonu takibi gereklidir."
+            )
+        else:  # crcl < 10.0
+            return DosageAdjustmentResult(
+                calculated_dose_mg=0.0,
+                dosing_interval_hours=48,
+                warning_level="CRITICAL",
+                warning_flag=True,
+                warning_message="Kritik Uyarı: Son dönem böbrek yetmezliği (CrCl < 10 mL/min)! Gentamisin yüksek nefrotoksisite ve kalıcı ototoksisite riski taşır. Standart dozlama durdurulmalı, TDM ve klinik eczacı konsültasyonu ile bireysel yükleme dozu belirlenmelidir."
+            )
+
+    # 5. GENERIC / FALLBACK FOR OTHER NTI DRUGS
     else:
         if crcl >= 50.0:
             return DosageAdjustmentResult(
