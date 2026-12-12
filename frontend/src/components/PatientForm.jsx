@@ -47,17 +47,17 @@ export default function PatientForm({ onResult }) {
     const creatNum = Number(form.serum_creatinine)
     const heightNum = form.height_cm ? Number(form.height_cm) : null
 
-    if (!form.age || isNaN(ageNum) || ageNum < 18 || ageNum > 120) {
-      errs.age = 'Yaş 18 – 120 arasında olmalıdır.'
+    if (!form.age || isNaN(ageNum) || !Number.isInteger(ageNum) || ageNum < 18 || ageNum > 120) {
+      errs.age = 'Yaş 18 – 120 arasında tam sayı olmalıdır.'
     }
-    if (!form.weight_kg || isNaN(weightNum) || weightNum < 20 || weightNum > 300) {
-      errs.weight_kg = 'Kilo 20 – 300 kg arasında olmalıdır.'
+    if (!form.weight_kg || isNaN(weightNum) || weightNum <= 20 || weightNum > 350) {
+      errs.weight_kg = 'Kilo 20 kg üstünde ve en fazla 350 kg olmalıdır.'
     }
     if (heightNum !== null && (isNaN(heightNum) || heightNum < 100 || heightNum > 250)) {
       errs.height_cm = 'Boy 100 – 250 cm arasında olmalıdır.'
     }
-    if (!form.serum_creatinine || isNaN(creatNum) || creatNum <= 0 || creatNum > 15) {
-      errs.serum_creatinine = 'Serum Kreatinin 0.01 – 15 mg/dL arasında olmalıdır.'
+    if (!form.serum_creatinine || isNaN(creatNum) || creatNum < 0.1 || creatNum > 25) {
+      errs.serum_creatinine = 'Serum Kreatinin 0.1 – 25 mg/dL arasında olmalıdır.'
     }
     if (!form.drug_id) {
       errs.drug_id = 'Lütfen bir ilaç seçiniz.'
@@ -78,10 +78,10 @@ export default function PatientForm({ onResult }) {
 
     try {
       const payload = {
-        age: Number(form.age),
-        weight_kg: Number(form.weight_kg),
-        height_cm: form.height_cm ? Number(form.height_cm) : null,
-        gender: form.gender,
+        patient_age: Number(form.age),
+        patient_weight_kg: Number(form.weight_kg),
+        patient_height_cm: form.height_cm ? Number(form.height_cm) : null,
+        patient_gender: form.gender,
         serum_creatinine: Number(form.serum_creatinine),
         drug_id: Number(form.drug_id),
       }
@@ -89,11 +89,13 @@ export default function PatientForm({ onResult }) {
       onResult(result)
     } catch (err) {
       const detail = err?.response?.data?.detail
-      setApiError(
-        typeof detail === 'string'
-          ? detail
-          : 'Hesaplama sırasında bir hata oluştu. Backend bağlantısını kontrol edin.'
-      )
+      if (typeof detail === 'string') {
+        setApiError(detail)
+      } else if (Array.isArray(detail) && detail.length > 0) {
+        setApiError(detail.map((item) => item.msg || JSON.stringify(item)).join(' | '))
+      } else {
+        setApiError('Hesaplama sırasında bir hata oluştu. Backend bağlantısını kontrol edin.')
+      }
     } finally {
       setIsLoading(false)
     }
@@ -126,8 +128,8 @@ export default function PatientForm({ onResult }) {
           id="weight_kg"
           type="number"
           step="0.1"
-          min={20}
-          max={300}
+          min={20.1}
+          max={350}
           value={form.weight_kg}
           onChange={(e) => handleChange('weight_kg', e.target.value)}
           placeholder="örn: 72.5"
@@ -168,8 +170,8 @@ export default function PatientForm({ onResult }) {
           id="serum_creatinine"
           type="number"
           step="0.01"
-          min={0.01}
-          max={15}
+          min={0.1}
+          max={25}
           value={form.serum_creatinine}
           onChange={(e) => handleChange('serum_creatinine', e.target.value)}
           placeholder="örn: 1.2"

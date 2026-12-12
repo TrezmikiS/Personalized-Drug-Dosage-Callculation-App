@@ -1,11 +1,17 @@
 import os
 import socket
+from pathlib import Path
 from urllib.parse import urlparse
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-load_dotenv()
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = BACKEND_DIR.parent
+
+# Load environment variables from project root .env or backend/.env if present
+load_dotenv(PROJECT_ROOT / ".env")
+load_dotenv(BACKEND_DIR / ".env")
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
@@ -33,7 +39,7 @@ def get_engine():
     """
     Connects to the database. If PostgreSQL is configured but not running / reachable,
     gracefully and immediately falls back to a local SQLite database (dosage_app.db)
-    so the application works seamlessly out-of-the-box.
+    at the project root so the application works seamlessly out-of-the-box.
     """
     if "postgresql" in DATABASE_URL:
         if is_service_listening(DATABASE_URL):
@@ -50,8 +56,9 @@ def get_engine():
             except Exception as err:
                 print(f"[Database Warning] PostgreSQL connect failed: {err}")
 
-        print("[Database] PostgreSQL server not running locally. Using local SQLite database (dosage_app.db).")
-        sqlite_url = "sqlite:///./dosage_app.db"
+        sqlite_path = (PROJECT_ROOT / "dosage_app.db").as_posix()
+        print(f"[Database] PostgreSQL server not running locally. Using local SQLite database ({sqlite_path}).")
+        sqlite_url = f"sqlite:///{sqlite_path}"
         return create_engine(
             sqlite_url,
             connect_args={"check_same_thread": False}

@@ -12,6 +12,7 @@ export default function ResultCard({ result }) {
   const {
     calculated_crcl,
     calculated_dose_mg,
+    dosing_interval_hours,
     warning_flag,
     warning_message,
     drug_name,
@@ -47,7 +48,9 @@ export default function ResultCard({ result }) {
           <p className="mt-1 text-3xl font-bold text-indigo-700">
             {Number(calculated_dose_mg).toFixed(2)}
           </p>
-          <p className="text-xs text-indigo-400">mg</p>
+          <p className="text-xs text-indigo-400">
+            mg{dosing_interval_hours ? ` / ${dosing_interval_hours} saat` : ''}
+          </p>
         </div>
       </div>
 
@@ -56,6 +59,11 @@ export default function ResultCard({ result }) {
         {drug_name && (
           <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1">
             💊 <span className="font-medium">{drug_name}</span>
+          </span>
+        )}
+        {dosing_interval_hours && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1">
+            ⏱️ <span className="font-medium">Her {dosing_interval_hours} saatte bir</span>
           </span>
         )}
         {renal_category && (
